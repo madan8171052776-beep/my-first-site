@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ImagineAI - Text to Image</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: #0f172a;
+            color: white;
+            min-height: 100vh;
+        }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .loader {
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top: 3px solid #6366f1;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-5xl mx-auto">
+        <!-- Header -->
+        <header class="text-center mb-12">
+            <h1 class="text-4xl md:text-6xl font-extrabold mb-4">
+                Imagine<span class="gradient-text">AI</span>
+            </h1>
+            <p class="text-slate-400 text-lg">LUCKY SHARMA, apni imagination ko reality mein badlein.</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Input Section -->
+            <div class="glass-panel p-6 rounded-3xl shadow-2xl">
+                <div class="mb-6">
+                    <label class="block text-sm font-semibold mb-2 text-slate-300 uppercase tracking-wider">Describe your vision</label>
+                    <textarea id="promptInput" 
+                        class="w-full bg-slate-900/50 border border-slate-700 rounded-2xl p-4 text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all resize-none"
+                        rows="5"
+                        placeholder="e.g. A majestic lion sitting on a throne, digital art style..."></textarea>
+                </div>
+
+                <button id="generateBtn" 
+                    class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold py-4 rounded-2xl transition-all flex items-center justify-center gap-3 group shadow-lg shadow-indigo-500/20">
+                    <span id="btnText">Generate Image</span>
+                    <div id="btnLoader" class="loader hidden"></div>
+                    <i class="fas fa-wand-magic-sparkles group-hover:rotate-12 transition-transform"></i>
+                </button>
+
+                <div class="mt-6 space-y-3">
+                    <p class="text-xs text-slate-500 font-medium uppercase tracking-widest">Quick Styles</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="addStyle('Cyberpunk Style')" class="px-3 py-1 bg-slate-800 rounded-full text-xs hover:bg-indigo-900/40 transition-colors">Cyberpunk</button>
+                        <button onclick="addStyle('Hyperrealistic, 8k')" class="px-3 py-1 bg-slate-800 rounded-full text-xs hover:bg-indigo-900/40 transition-colors">Photorealistic</button>
+                        <button onclick="addStyle('Studio Ghibli Anime Style')" class="px-3 py-1 bg-slate-800 rounded-full text-xs hover:bg-indigo-900/40 transition-colors">Anime</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Preview Section -->
+            <div class="glass-panel p-4 rounded-3xl relative min-h-[400px] flex items-center justify-center overflow-hidden">
+                <div id="placeholder" class="text-center p-8">
+                    <div class="w-20 h-20 bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-image text-3xl text-slate-600"></i>
+                    </div>
+                    <p class="text-slate-500">Your generated image will appear here</p>
+                </div>
+
+                <div id="imageContainer" class="hidden w-full h-full relative group">
+                    <img id="resultImage" src="" alt="Generated artwork" class="w-full h-full object-cover rounded-2xl shadow-2xl">
+                    <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4 rounded-2xl">
+                        <button id="downloadBtn" class="p-4 bg-white/10 backdrop-blur-md rounded-full hover:bg-white/20 transition-colors">
+                            <i class="fas fa-download text-xl"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Loading Overlay -->
+                <div id="loadingOverlay" class="absolute inset-0 bg-slate-900/80 backdrop-blur-sm hidden flex-col items-center justify-center z-20">
+                    <div class="loader mb-4 scale-150"></div>
+                    <p class="text-indigo-400 font-bold animate-pulse text-sm text-center px-4">AI is creating your masterpiece...</p>
+                    <p id="statusUpdate" class="text-slate-500 text-xs mt-2"></p>
+                </div>
+            </div>
+        </div>
+
+        <div id="toast" class="fixed bottom-8 right-8 glass-panel px-6 py-3 rounded-2xl shadow-2xl translate-y-20 opacity-0 transition-all z-50 flex items-center gap-3">
+            <i id="toastIcon" class="fas fa-info-circle"></i>
+            <span id="toastMsg"></span>
+        </div>
+    </div>
+
+    <script>
+        const apiKey = ""; // Handled by environment
+        const promptInput = document.getElementById('promptInput');
+        const generateBtn = document.getElementById('generateBtn');
+        const imageContainer = document.getElementById('imageContainer');
+        const resultImage = document.getElementById('resultImage');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const placeholder = document.getElementById('placeholder');
+        const btnLoader = document.getElementById('btnLoader');
+        const btnText = document.getElementById('btnText');
+        const statusUpdate = document.getElementById('statusUpdate');
+
+        async function fetchWithRetry(url, options, maxRetries = 5) {
+            let delay = 1000;
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) return response;
+                    const errorData = await response.json();
+                    if (errorData.error) throw new Error(errorData.error.message);
+                } catch (err) {
+                    if (i === maxRetries - 1) throw err;
+                    statusUpdate.innerText = `Retrying in ${delay/1000}s...`;
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        async function generateImage() {
+            const prompt = promptInput.value.trim();
+            // Using gemini-2.5-flash-image-preview for direct image modality support
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{
+                    parts: [{ text: prompt }]
+                }],
+                generationConfig: {
+                    responseModalities: ["IMAGE"]
+                }
+            };
+
+            const response = await fetchWithRetry(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await response.json();
+            const imagePart = data.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+
+            if (imagePart && imagePart.inlineData.data) {
+                return `data:image/png;base64,${imagePart.inlineData.data}`;
+            } else {
+                throw new Error("API did not return an image. The prompt might be sensitive or invalid.");
+            }
+        }
+
+        generateBtn.addEventListener('click', async () => {
+            if (!promptInput.value.trim()) return showToast("Enter a prompt!", "exclamation", "text-yellow-400");
+
+            generateBtn.disabled = true;
+            btnLoader.classList.remove('hidden');
+            btnText.innerText = "Painting...";
+            loadingOverlay.classList.remove('hidden');
+            imageContainer.classList.add('hidden');
+            placeholder.classList.remove('hidden');
+            statusUpdate.innerText = "";
+
+            try {
+                const imageUrl = await generateImage();
+                resultImage.src = imageUrl;
+                placeholder.classList.add('hidden');
+                imageContainer.classList.remove('hidden');
+                showToast("Image ready!", "check", "text-green-400");
+            } catch (error) {
+                console.error(error);
+                showToast(error.message, "times", "text-red-400");
+            } finally {
+                generateBtn.disabled = false;
+                btnLoader.classList.add('hidden');
+                btnText.innerText = "Generate Image";
+                loadingOverlay.classList.add('hidden');
+            }
+        });
+
+        function addStyle(style) {
+            promptInput.value += (promptInput.value ? ", " : "") + style;
+        }
+
+        function showToast(msg, icon, colorClass) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            document.getElementById('toastIcon').className = `fas fa-${icon} ${colorClass}`;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+        }
+
+        document.getElementById('downloadBtn').addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.href = resultImage.src;
+            link.download = `AI-Art-${Date.now()}.png`;
+            link.click();
+        });
+    </script>
+</body>
+</html>
+
+
